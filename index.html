@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Smart Cough Monitor</title>
+    <style>
+        :root{
+          --bg1:#7b6ef6; --bg2:#6c5ce7; --card-bg:#ffffff; --muted:#7b7f8a;
+          --soft-shadow: 0 8px 30px rgba(18,10,60,0.08); --radius:20px; --mono: "Courier New", monospace;
+        }
+        html,body{height:100%;margin:0;font-family:system-ui, -apple-system, "Segoe UI", Roboto, Arial;}
+        body{ background: linear-gradient(180deg,var(--bg1),var(--bg2)); color:#0b2545; padding:18px 16px 36px; box-sizing:border-box;}
+        .app { max-width:420px; margin:0 auto; }
+
+        /* header and logo */
+        .header { text-align:center; color:#fff; margin-top:6px; margin-bottom:16px; }
+        .logo { width:72px;height:72px;border-radius:50%;background:#fff;display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px; box-shadow:0 6px 18px rgba(0,0,0,0.08);}
+        .title { font-family:var(--mono); font-size:30px; letter-spacing:3px; margin:6px 0 2px; line-height:0.95; }
+        .subtitle { color: rgba(255,255,255,0.92); margin-top:6px; font-size:13px; }
+
+        .system-card { background: var(--card-bg); border-radius:var(--radius); padding:18px 14px; box-shadow: var(--soft-shadow); margin-bottom:14px; }
+        .big-dot { width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 30px rgba(34,180,120,0.08); }
+        .big-dot.green { background: linear-gradient(180deg,#2cc36b,#22b86b); }
+        .big-dot.red { background: linear-gradient(180deg,#ff6b6b,#ff4d4d); }
+        .pause-btn { margin-top:12px; padding:10px 18px; border-radius:30px; background: linear-gradient(90deg,#4aa3ff,#9b3bff); color:#fff; cursor:pointer; border:none; font-size:14px; }
+
+        .stats-row{display:flex;gap:10px;margin-top:12px;}
+        .stat { background:var(--card-bg); border-radius:14px; padding:12px; flex:1; text-align:center; box-shadow:var(--soft-shadow); min-width:0; }
+        .stat .count{font-size:22px;color:#2668ff;font-weight:700}
+        .section { background:var(--card-bg); border-radius:16px; padding:14px; margin-top:12px; box-shadow:var(--soft-shadow); }
+        .section h3 { font-family:var(--mono); margin:0 0 10px; font-size:18px; color:#0b2545; }
+
+        /* env */
+        .status-item { display:flex; justify-content:space-between; align-items:center; padding:10px; border-radius:10px; }
+        .status-item.green { background:#f6fdf9; }
+        .status-item.yellow { background:#fff8e6; }
+        .status-item.blue { background:#eef6ff; }
+
+        /* activity */
+        .activity-list-wrap { margin-top:10px; }
+        #activityList { display:flex; flex-direction:column; gap:10px; padding:4px 0 0; max-height:360px; overflow:auto; }
+        .activity-item { display:flex; align-items:center; gap:10px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 18px rgba(18,10,60,0.06); min-height:48px; box-sizing:border-box; font-family:var(--mono); }
+        .activity-dot { width:10px; height:10px; border-radius:50%; flex:0 0 10px; }
+        .activity-dot.orange { background:#ff9f1c; }
+        .activity-text { display:flex; flex-direction:column; }
+        .activity-title { font-size:13px; color:#333; letter-spacing:0.5px; }
+        .activity-time { margin-top:2px; font-size:16px; font-weight:700; color:#0b2545; letter-spacing:1px; }
+
+        .simulate-row { display:flex; justify-content:center; margin-top:12px; gap:10px; }
+        .simulate-btn { padding:8px 12px; border-radius:10px; background:#fff; border:none; cursor:pointer; font-weight:700; box-shadow:0 6px 18px rgba(0,0,0,0.06); }
+
+        @media (max-width:420px){ .title { font-size:26px; } .big-dot{ width:72px;height:72px } }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="header">
+        <div class="logo" aria-hidden="true">
+            <!-- inline SVG guaranteed to show -->
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M12 2C10 4 7 6 7 10v4c0 2 1 4 5 4s5-2 5-4v-4c0-4-3-6-5-8z" fill="#6c5ce7"/>
+                <path d="M7 10c0 4 3 6 5 8 2-2 5-4 5-8v-1" stroke="#ffffff" stroke-width="0.5" opacity="0.7"/>
+            </svg>
+        </div>
+        <div class="title">Smart Cough<br/>Monitor</div>
+        <div class="subtitle">AI-powered health &amp; air quality tracking</div>
+    </div>
+
+    <div class="system-card">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+            <div id="bigDot" class="big-dot green"><div id="bigDotIcon" style="color:#fff;font-size:28px">✓</div></div>
+            <div style="font-family:var(--mono);font-size:20px;color:#0b2545">System Active</div>
+            <div style="color:var(--muted);margin-top:6px;text-align:center">Monitoring your health in real-time</div>
+            <button id="pauseBtn" class="pause-btn" onclick="toggleMonitoring()">Pause Monitoring</button>
+
+            <div class="stats-row" style="width:100%;margin-top:12px;">
+                <div class="stat">
+                    <div class="icon">🔊</div>
+                    <div class="count" id="totalCoughs">0</div>
+                    <div class="title" style="font-size:12px">Total Coughs<br/>Last 6h</div>
+                </div>
+                <div class="stat">
+                    <div class="icon">⏰</div>
+                    <div class="count" id="lastHour">0</div>
+                    <div class="title" style="font-size:12px">Last Hour</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h3>Health Status</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+            <div id="respItem" class="status-item green">
+                <div style="display:flex;gap:8px;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:#27ae60"></div><div style="font-weight:700">Respiratory</div></div>
+                <div id="respVal" style="font-weight:700;color:#0b2545">Good</div>
+            </div>
+            <div id="coughItem" class="status-item yellow">
+                <div style="display:flex;gap:8px;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:#f0b429"></div><div style="font-weight:700">Cough Level</div></div>
+                <div id="coughVal" style="font-weight:700;color:#b8860b">Moderate</div>
+            </div>
+            <div id="envItem" class="status-item blue">
+                <div style="display:flex;gap:8px;align-items:center"><div style="width:10px;height:10px;border-radius:50%;background:#2f80ed"></div><div style="font-weight:700">Environment</div></div>
+                <div id="envVal" style="font-weight:700;color:#2f80ed">Optimal</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h3>Gas Levels</h3>
+        <div class="gas-list">
+            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>CO₂</div><div><span id="co2Val">—</span> ppm <span id="co2Dot">●</span></div></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>CO</div><div><span id="coVal">—</span> ppm <span id="coDot">●</span></div></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>NH₃</div><div><span id="nh3Val">—</span> ppm <span id="nh3Dot">●</span></div></div>
+            <div style="display:flex;justify-content:space-between;padding:6px 0"><div>NO₂</div><div><span id="no2Val">—</span> ppm <span id="no2Dot">●</span></div></div>
+        </div>
+    </div>
+
+    <div class="section activity-section">
+        <h3>Activity</h3>
+
+        <div class="simulate-row">
+            <button class="simulate-btn" onclick="simulateCough()">Simulate Cough</button>
+        </div>
+
+        <div class="activity-list-wrap">
+            <div id="activityList"></div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    (function(){
+      const events = []; // ascending timestamps (ms) for displayed events (last 6h)
+      const MS_6H = 6 * 60 * 60 * 1000;
+      const MS_1H = 60 * 60 * 1000;
+      const MAX_ITEMS = 200;
+      let paused = false;
+
+      function nowMs(){ return Date.now(); }
+
+      function pruneOld() {
+        const cutoff = nowMs() - MS_6H;
+        for (let i=0;i<events.length;) {
+          if (events[i] < cutoff) events.splice(i,1);
+          else i++;
+        }
+        const container = document.getElementById('activityList');
+        if (!container) return;
+        while (container.children.length > events.length) container.removeChild(container.lastChild);
+      }
+
+      function updateCounters() {
+        const total = events.length;
+        document.getElementById('totalCoughs').textContent = total;
+        const cutoff1h = nowMs() - MS_1H;
+        let lastHour = 0;
+        for (let i = events.length - 1; i >= 0; --i) {
+          if (events[i] >= cutoff1h) lastHour++;
+          else break;
+        }
+        document.getElementById('lastHour').textContent = lastHour;
+      }
+
+      function createActivityItem(timeStr, isoMs) {
+        const item = document.createElement('div');
+        item.className = 'activity-item';
+        const dot = document.createElement('div');
+        dot.className = 'activity-dot orange';
+        const text = document.createElement('div'); text.className='activity-text';
+        const title = document.createElement('div'); title.className='activity-title'; title.textContent='Cough detected';
+        const time = document.createElement('div'); time.className='activity-time'; time.textContent=timeStr;
+        text.appendChild(title); text.appendChild(time);
+        item.appendChild(dot); item.appendChild(text);
+        if (isoMs) item.setAttribute('data-iso-ms', isoMs);
+        item.style.opacity='0'; item.style.transform='translateY(8px)'; item.style.transition='opacity 220ms, transform 220ms';
+        return item;
+      }
+
+      function insertEventFromIso(isoStr) {
+        const d = isoStr ? new Date(isoStr) : new Date();
+        const ms = d.getTime();
+        if (ms < nowMs() - MS_6H) return; // skip old
+        events.push(ms);
+        events.sort((a,b)=>a-b);
+
+        const container = document.getElementById('activityList');
+        if (!container) return;
+        const hh = (''+d.getHours()).padStart(2,'0'); const mm = (''+d.getMinutes()).padStart(2,'0');
+        const timeLocal = ${hh}:${mm};
+        const item = createActivityItem(timeLocal, ms);
+        if (container.firstChild) container.insertBefore(item, container.firstChild); else container.appendChild(item);
+        requestAnimationFrame(()=>{ item.style.opacity='1'; item.style.transform='translateY(0)'; });
+        // enforce limits & update counts
+        pruneOld();
+        while (container.children.length > MAX_ITEMS) container.removeChild(container.lastChild);
+        updateCounters();
+      }
+
+      // Public: called by Android with JSON {"time":"HH:mm","iso":"..."} or simple "HH:mm"
+      window.onCoughDetected = function(payload) {
+        try {
+          if (paused) return; // honor paused
+          if (!payload) { insertEventFromIso(new Date().toISOString()); return; }
+          const s = String(payload).trim();
+          if (s.startsWith('{')) {
+            try {
+              const o = JSON.parse(s);
+              if (o.iso) insertEventFromIso(o.iso);
+              else insertEventFromIso(new Date().toISOString());
+            } catch(e) {
+              insertEventFromIso(new Date().toISOString());
+            }
+          } else {
+            // plain "HH:mm" => use now as iso (so time is real-time)
+            insertEventFromIso(new Date().toISOString());
+          }
+        } catch(e) { console && console.error('onCoughDetected', e); }
+      };
+
+      // Simulate cough locally (useful while ESP32 offline)
+      window.simulateCough = function() {
+        if (paused) return;
+        insertEventFromIso(new Date().toISOString());
+      };
+
+    // Update env / health UI from json object passed by Android
+  window.updateEnv = function(obj) {
+    try {
+      // obj contains keys like temp, hum, mq6_raw, gas_kohm, prob, label etc.
+      if (!obj) return;
+      // update gas fields if present
+      if (obj.co2 !== undefined  obj.co2Val !== undefined) {
+        // option: many projects store names differently; try common keys
+        const co2 = obj.co2  obj.co2Val  obj.gas_co2  obj.co2_val;
+        if (co2 !== undefined) document.getElementById('co2Val').textContent = String(co2);
+      }
+      if (obj.co !== undefined) document.getElementById('coVal').textContent = String(obj.co);
+      if (obj.nh3 !== undefined) document.getElementById('nh3Val').textContent = String(obj.nh3);
+      if (obj.no2 !== undefined) document.getElementById('no2Val').textContent = String(obj.no2);
+
+      // update environment / cough level heuristics if provided (prob, label)
+      if (obj.label) {
+        if (obj.label.toLowerCase().includes('cough')) {
+          document.getElementById('coughVal').textContent = 'Detected';
+        } else {
+          document.getElementById('coughVal').textContent = String(obj.label);
+        }
+      }
+      if (obj.tempC  obj.temp) {
+        const t = obj.tempC  obj.temp;
+        document.getElementById('envVal').textContent = 'Temp ' + String(t);
+      }
+      // optional: update respiratory using a heuristic or provided key
+      if (obj.resp_status) document.getElementById('respVal').textContent = obj.resp_status;
+    } catch(e) { console && console.error('updateEnv', e); }
+  };
+
+  // Called from AndroidBridge when user toggles pause
+  window.setMonitoringPaused = function(flag) {
+    paused = !!flag;
+    const bigDot = document.getElementById('bigDot');
+    const icon = document.getElementById('bigDotIcon');
+    const btn = document.getElementById('pauseBtn');
+    if (paused) {
+      bigDot.classList.remove('green'); bigDot.classList.add('red');
+      icon.textContent = '⏸️';
+      btn.textContent = 'Resume Monitoring';
+    } else {
+      bigDot.classList.remove('red'); bigDot.classList.add('green');
+      icon.textContent = '✓';
+      btn.textContent = 'Pause Monitoring';
+    }
+  };
+
+  // Toggle monitoring button (calls AndroidBridge if present)
+  window.toggleMonitoring = function() {
+    try {
+      const newVal = !paused;
+      // Ask Android to set paused state so the listener is actually stopped server-side
+      if (window.AndroidBridge && typeof window.AndroidBridge.setPaused === 'function') {
+        window.AndroidBridge.setPaused(newVal);
+        // AndroidBridge.setPaused triggers setMonitoringPaused callback from Android
+      } else {
+        // Fallback: just locally toggle
+        window.setMonitoringPaused(newVal);
+      }
+    } catch(e){ console && console.error('toggleMonitoring', e); }
+  };
+
+  // initial prune + counters
+  document.addEventListener('DOMContentLoaded', function(){ pruneOld(); updateCounters(); });
+
+  // expose for debug
+  window.__cough_events_ms = events;
+})();
+</script>
+</body>
+</html>
